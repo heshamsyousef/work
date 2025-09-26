@@ -3,7 +3,7 @@ use warnings;
 use POSIX ":sys_wait_h";
 use Getopt::Long;
 use Data::Dumper;
-use Cwd;
+use Cwd qw(getcwd);
 
 use File::Basename qw( fileparse );
 use File::Path qw( make_path );
@@ -13,43 +13,33 @@ use File::Copy;
 #use lib qw(C:/Users/yousefh/workspace-po/play_groundTest);
 #require MySub qw(copy_file);
 
-
-
-
-
-my ($contract,$path,$source, $target,$file_name);
+my ($source, $target, $file_name);
 GetOptions (
-              "source=s"   => \$source,  # string
-               "target=s"   => \$target,  # string
-               "file_name=s" =>\$file_name,
-            ) or die("Usage: $0 --from file\n");
+    "source=s"    => \$source,
+    "target=s"    => \$target,
+    "file_name=s" => \$file_name,
+) or die("Usage: $0 --source <dir> --target <dir> --file_name <pattern>\n");
 
+die "Error: --source is a required argument.\n" unless $source;
+die "Error: --target is a required argument.\n" unless $target;
+die "Error: --file_name is a required argument.\n" unless $file_name;
 
-$source ="Z:\\Implementation - Shared\\01 - Change_Requests\\COCC\\126 COCC_LB Consolidation - Onboarding\\4-Testing\\008 Prod Archives\\";
-$target="Z:\\Implementation - Shared\\01 - Change_Requests\\COCC\\126 COCC_LB Consolidation - Onboarding\\3-Setups\\008 Prod Rerun Setups - FIs\\LB Input Files";
-$file_name='Releasefiles\*.zip';
-chdir "$source";
+die "Error: Source directory '$source' does not exist.\n" unless -d $source;
 
+chdir $source or die "Can't chdir to $source: $!";
 
+if (not -d $target) {
+    make_path $target or die "Failed to create path: $target";
+}
 
+my @files_to_copy = glob($file_name);
 
-#if (not -d $target) { make_path $target or die "Failed to create path: $target";}
-opendir(my $dh, $source) || die "Can't open $source: $!";
-
-while (readdir $dh) {
-	next if $_ =~ /^\.\.?$/;
-    copy_file($_,$target,$file_name);     
-}    
-closedir $dh;
-
-
-sub copy_file{
-	my $folder=shift;
-	my $target=shift;
-	my $file_name	=shift; 
-	my @file = glob "$folder/$file_name";
-	print " copying $folder, $file[0] to $target \n";
-	  copy($file[0],$target) or die "Copy failed: $!";
-	return;
-	
+if (!@files_to_copy) {
+    my $cwd = getcwd();
+    print "Info: No files found for pattern '$file_name' in directory '$cwd'. Nothing to copy.\n";
+} else {
+    for my $file (@files_to_copy) {
+        print "Copying $file to $target\n";
+        copy($file, $target) or die "Copy failed for $file: $!";
+    }
 }
